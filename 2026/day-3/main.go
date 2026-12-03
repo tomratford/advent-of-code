@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"slices"
+	"sort"
 )
 
 func main() {
@@ -85,20 +87,64 @@ func Part2(input []image.Point) int {
 	rtn := 0
 	check := make(map[[4]image.Point]int)
 	// naive brute force solution
-	// try each point with a combination of every 4 others points
-	// until sum(distances between points) is equal for all
+	// try every combination of 4 points
+	// for each point, get it's distance from the other 3 points
+	// the sum of two lowest should match the sum of the two lowest for every other point
 	for i := 0; i < len(input); i++ {
 		for j := i + 1; j < len(input); j++ {
+			if input[j].Y == input[i].Y {
+				continue // covered by part 1?
+			}
 			for k := j + 1; k < len(input); k++ {
+				if input[k].X == input[i].X {
+					continue // Covered by part 1
+				}
+
+				if !(manhattan(input[i], input[j]) == manhattan(input[i], input[k])) {
+					continue
+				}
+
+				input[i] - input[k]
+
 				for l := k + 1; l < len(input); l++ {
-					i_score := manhattan(input[i], input[j]) + manhattan(input[i], input[k]) + manhattan(input[i], input[l])
-					j_score := manhattan(input[j], input[i]) + manhattan(input[j], input[k]) + manhattan(input[j], input[l])
-					k_score := manhattan(input[k], input[i]) + manhattan(input[k], input[j]) + manhattan(input[k], input[l])
-					l_score := manhattan(input[l], input[i]) + manhattan(input[l], input[j]) + manhattan(input[l], input[k])
+					fmt.Print("\r", i, j, k, l)
+
+					if !(manhattan(input[k], input[l]) == manhattan(input[j], input[l])) {
+						continue
+					}
+
+					is := []int{manhattan(input[i], input[j]), manhattan(input[i], input[k]), manhattan(input[i], input[l])}
+					sort.Slice(is, func(i, j int) bool {
+						return is[i] < is[j]
+					})
+					js := []int{manhattan(input[j], input[i]), manhattan(input[j], input[k]), manhattan(input[j], input[l])}
+					sort.Slice(js, func(i, j int) bool {
+						return js[i] < js[j]
+					})
+					ks := []int{manhattan(input[k], input[i]), manhattan(input[k], input[j]), manhattan(input[k], input[l])}
+					sort.Slice(ks, func(i, j int) bool {
+						return ks[i] < ks[j]
+					})
+					ls := []int{manhattan(input[l], input[i]), manhattan(input[l], input[j]), manhattan(input[l], input[k])}
+					sort.Slice(ls, func(i, j int) bool {
+						return ls[i] < ls[j]
+					})
+
+					if is[0] != is[1] {
+						continue
+					}
+					if js[0] != js[1] {
+						continue
+					}
+					if ks[0] != ks[1] {
+						continue
+					}
+					if ls[0] != ls[1] {
+						continue
+					}
 
 					comb := [4]image.Point{input[i], input[j], input[k], input[l]}
-					if _, ok := check[comb]; i_score == j_score && i_score == k_score && l_score == i_score && !ok {
-						fmt.Println(input[i], input[j], input[k], input[l])
+					if _, ok := check[comb]; slices.Equal(is, js) && slices.Equal(js, ks) && slices.Equal(ks, ls) && !ok {
 						check[comb]++
 						rtn++
 					}
@@ -106,7 +152,7 @@ func Part2(input []image.Point) int {
 			}
 		}
 	}
-	return rtn
+	return rtn + Part1(input)
 }
 
 var TREES = make(map[image.Point]int)
