@@ -34,6 +34,7 @@ func main() {
 	}
 
 	fmt.Println(Part1(p))
+	fmt.Println(Part2(p))
 }
 
 // Structs and types
@@ -67,9 +68,45 @@ func Part1(input []image.Point) int {
 	return rtn
 }
 
+func manhattan(p1, p2 image.Point) int {
+	xdiff := p1.X - p2.X
+	ydiff := p1.Y - p2.Y
+	if xdiff < 0 {
+		xdiff = -xdiff
+	}
+	if ydiff < 0 {
+		ydiff = -ydiff
+	}
+	return xdiff + ydiff
+}
+
 // Solution for Part 2 of the challenge
-func Part2(input string) int {
-	return 1
+func Part2(input []image.Point) int {
+	rtn := 0
+	check := make(map[[4]image.Point]int)
+	// naive brute force solution
+	// try each point with a combination of every 4 others points
+	// until sum(distances between points) is equal for all
+	for i := 0; i < len(input); i++ {
+		for j := i + 1; j < len(input); j++ {
+			for k := j + 1; k < len(input); k++ {
+				for l := k + 1; l < len(input); l++ {
+					i_score := manhattan(input[i], input[j]) + manhattan(input[i], input[k]) + manhattan(input[i], input[l])
+					j_score := manhattan(input[j], input[i]) + manhattan(input[j], input[k]) + manhattan(input[j], input[l])
+					k_score := manhattan(input[k], input[i]) + manhattan(input[k], input[j]) + manhattan(input[k], input[l])
+					l_score := manhattan(input[l], input[i]) + manhattan(input[l], input[j]) + manhattan(input[l], input[k])
+
+					comb := [4]image.Point{input[i], input[j], input[k], input[l]}
+					if _, ok := check[comb]; i_score == j_score && i_score == k_score && l_score == i_score && !ok {
+						fmt.Println(input[i], input[j], input[k], input[l])
+						check[comb]++
+						rtn++
+					}
+				}
+			}
+		}
+	}
+	return rtn
 }
 
 var TREES = make(map[image.Point]int)
