@@ -14,7 +14,6 @@ import (
 	"image"
 	"os"
 	"slices"
-	"sort"
 )
 
 func main() {
@@ -70,18 +69,6 @@ func Part1(input []image.Point) int {
 	return rtn
 }
 
-func manhattan(p1, p2 image.Point) int {
-	xdiff := p1.X - p2.X
-	ydiff := p1.Y - p2.Y
-	if xdiff < 0 {
-		xdiff = -xdiff
-	}
-	if ydiff < 0 {
-		ydiff = -ydiff
-	}
-	return xdiff + ydiff
-}
-
 // Solution for Part 2 of the challenge
 func Part2(input []image.Point) int {
 	rtn := 0
@@ -92,63 +79,39 @@ func Part2(input []image.Point) int {
 	// the sum of two lowest should match the sum of the two lowest for every other point
 	for i := 0; i < len(input); i++ {
 		for j := i + 1; j < len(input); j++ {
-			if input[j].Y == input[i].Y {
-				continue // covered by part 1?
+			if input[i].Y == input[j].Y || input[i].X == input[j].X {
+				continue // covered by p1
 			}
-			for k := j + 1; k < len(input); k++ {
-				if input[k].X == input[i].X {
-					continue // Covered by part 1
+			diff := input[j].Sub(input[i])
+			op3 := image.Pt(-diff.Y, diff.X)
+			p3 := input[j].Add(op3)
+			if _, ok := TREES[p3]; !ok {
+				continue
+			}
+			p4 := p3.Add(image.Pt(-op3.Y, op3.X))
+			if _, ok := TREES[p4]; !ok {
+				continue
+			}
+
+			sl := []image.Point{input[i], input[j], p3, p4}
+			slices.SortFunc(sl, func(a, b image.Point) int {
+				if a.X < b.X {
+					return -1
 				}
-
-				if !(manhattan(input[i], input[j]) == manhattan(input[i], input[k])) {
-					continue
+				if a.X == b.X && a.Y < b.Y {
+					return -1
 				}
-
-				input[i] - input[k]
-
-				for l := k + 1; l < len(input); l++ {
-					fmt.Print("\r", i, j, k, l)
-
-					if !(manhattan(input[k], input[l]) == manhattan(input[j], input[l])) {
-						continue
-					}
-
-					is := []int{manhattan(input[i], input[j]), manhattan(input[i], input[k]), manhattan(input[i], input[l])}
-					sort.Slice(is, func(i, j int) bool {
-						return is[i] < is[j]
-					})
-					js := []int{manhattan(input[j], input[i]), manhattan(input[j], input[k]), manhattan(input[j], input[l])}
-					sort.Slice(js, func(i, j int) bool {
-						return js[i] < js[j]
-					})
-					ks := []int{manhattan(input[k], input[i]), manhattan(input[k], input[j]), manhattan(input[k], input[l])}
-					sort.Slice(ks, func(i, j int) bool {
-						return ks[i] < ks[j]
-					})
-					ls := []int{manhattan(input[l], input[i]), manhattan(input[l], input[j]), manhattan(input[l], input[k])}
-					sort.Slice(ls, func(i, j int) bool {
-						return ls[i] < ls[j]
-					})
-
-					if is[0] != is[1] {
-						continue
-					}
-					if js[0] != js[1] {
-						continue
-					}
-					if ks[0] != ks[1] {
-						continue
-					}
-					if ls[0] != ls[1] {
-						continue
-					}
-
-					comb := [4]image.Point{input[i], input[j], input[k], input[l]}
-					if _, ok := check[comb]; slices.Equal(is, js) && slices.Equal(js, ks) && slices.Equal(ks, ls) && !ok {
-						check[comb]++
-						rtn++
-					}
+				if a.X == b.X {
+					return 0
 				}
+				return 1
+			})
+
+			arr := [4]image.Point{sl[0], sl[1], sl[2], sl[3]}
+
+			if _, ok := check[arr]; !ok {
+				check[arr]++
+				rtn++
 			}
 		}
 	}
