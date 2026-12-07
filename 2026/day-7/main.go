@@ -35,14 +35,54 @@ func main() {
 		return
 	}
 
+	for k := range LOCATIONS {
+		slices.SortFunc(LOCATIONS[k], func(a, b Coord) int {
+			switch a.(type) {
+			case *Definite:
+				return -1
+			case *Transformation:
+				switch b.(type) {
+				case *Definite:
+					return 1
+				default:
+					return -1
+				}
+			case *Inbetween:
+				switch b.(type) {
+				case *End:
+					return -1
+				default:
+					return -1
+				}
+			default:
+				return 1
+			}
+		})
+	}
+
+	fmt.Println(LOCATIONS["DTCGGQ"])
+	fmt.Println(LOCATIONS["TJ"], LOCATIONS["JH"])
+
 	fmt.Println(Part1())
 	fmt.Println(Part2())
 }
 
 // Structs and types
 
+const DEBUG = true
+
 var LOCATION_MAP = make(map[string]image.Point)
-var LOCATIONS = make(map[string]Coord)
+var LOCATIONS = make(map[string]Coords)
+
+type Coords []Coord
+
+func (o Coords) At() image.Point {
+	c := o[0]
+	copy(o, o[1:])
+	o[len(o)-1] = c
+
+	return c.At()
+}
 
 type Coord interface {
 	Key() string
@@ -59,8 +99,15 @@ func (d *Definite) Key() string {
 }
 
 func (d *Definite) At() image.Point {
+	if DEBUG {
+		fmt.Println(d)
+	}
 	LOCATION_MAP[d.key] = d.coord
 	return (*d).coord
+}
+
+func (d *Definite) String() string {
+	return d.coord.String()
 }
 
 type Transformation struct {
@@ -74,11 +121,18 @@ func (t *Transformation) Key() string {
 }
 
 func (t *Transformation) At() image.Point {
+	if DEBUG {
+		fmt.Println(t)
+	}
 	if v, ok := LOCATION_MAP[t.key]; ok {
 		return v
 	} else {
 		return LOCATIONS[t.origin].At().Add(t.move)
 	}
+}
+
+func (t *Transformation) String() string {
+	return strings.Join([]string{t.origin, "+", t.move.String()}, " ")
 }
 
 type Inbetween struct {
@@ -91,11 +145,18 @@ func (i *Inbetween) Key() string {
 }
 
 func (i *Inbetween) At() image.Point {
+	if DEBUG {
+		fmt.Println(i)
+	}
 	if v, ok := LOCATION_MAP[i.key]; ok {
 		return v
 	} else {
 		return LOCATIONS[i.a].At().Add(LOCATIONS[i.b].At()).Div(2)
 	}
+}
+
+func (i *Inbetween) String() string {
+	return strings.Join([]string{i.a, "- . -", i.b}, " ")
 }
 
 type End struct {
@@ -109,7 +170,14 @@ func (x *End) Key() string {
 }
 
 func (x *End) At() image.Point {
+	if DEBUG {
+		fmt.Println(x)
+	}
 	return LOCATIONS[x.mid].At().Mul(2).Sub(LOCATIONS[x.other].At())
+}
+
+func (x *End) String() string {
+	return strings.Join([]string{x.other, "-", x.mid, "- ."}, " ")
 }
 
 /* Any structs required for the challenge go here */
@@ -155,7 +223,9 @@ func Parse(input string) error {
 		if l == "\n" {
 			continue
 		}
-		keys = append(keys, strings.Split(l, " ")[0])
+		key := strings.Split(l, " ")[0]
+		keys = append(keys)
+		LOCATIONS[key] = make(Coords, 0)
 	}
 
 	for _, l := range lines {
@@ -166,40 +236,46 @@ func Parse(input string) error {
 		var coord_x, coord_y int
 		_, err := fmt.Sscanf(l, "%s is at %d,%d", &key, &coord_x, &coord_y)
 		if err == nil {
-			LOCATIONS[key] = &Definite{
+			LOCATIONS[key] = append(LOCATIONS[key], &Definite{
 				key:   key,
 				coord: image.Pt(coord_x, coord_y),
-			}
+			})
 		} else {
 			_, err := fmt.Sscanf(l, "%s is %d,%d from %s", &key, &coord_x, &coord_y, &origin)
 			if err == nil {
-				LOCATIONS[key] = &Transformation{
+				LOCATIONS[key] = append(LOCATIONS[key], &Transformation{
 					key:    key,
 					origin: origin,
 					move:   image.Pt(coord_x, coord_y),
-				}
+				})
 			} else {
 				_, err := fmt.Sscanf(l, "%s is between %s and %s", &key, &a, &b)
 				if err == nil {
 					if slices.Index(keys, b) == -1 {
-						LOCATIONS[b] = &End{
+						if _, ok := LOCATIONS[b]; !ok {
+							LOCATIONS[b] = make(Coords, 0)
+						}
+						LOCATIONS[b] = append(LOCATIONS[b], &End{
 							key:   b,
 							other: a,
 							mid:   key,
-						}
+						})
 					}
 					if slices.Index(keys, a) == -1 {
-						LOCATIONS[a] = &End{
+						if _, ok := LOCATIONS[a]; !ok {
+							LOCATIONS[a] = make(Coords, 0)
+						}
+						LOCATIONS[a] = append(LOCATIONS[a], &End{
 							key:   a,
 							other: b,
 							mid:   key,
-						}
+						})
 					}
-					LOCATIONS[key] = &Inbetween{
+					LOCATIONS[key] = append(LOCATIONS[key], &Inbetween{
 						key: key,
 						a:   a,
 						b:   b,
-					}
+					})
 				} else {
 					panic("no way to parse")
 				}
