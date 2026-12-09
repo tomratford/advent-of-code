@@ -39,8 +39,14 @@ func main() {
 
 // Structs and types
 
+var UP = image.Pt(0, -1)
+var DOWN = image.Pt(0, 1)
+var LEFT = image.Pt(-1, 0)
+var RIGHT = image.Pt(1, 0)
+
 type Mainboard struct {
 	Traces map[image.Point]rune
+	Edges  map[image.Point][]image.Point
 	Dim    image.Point
 }
 
@@ -92,22 +98,28 @@ func (m *Mainboard) Score() int {
 
 // Solution for Part 1 of the challenge
 func Part1(input Mainboard) int {
-	copy := make(map[image.Point]rune)
+	copy1 := make(map[image.Point]rune)
 	for k, v := range input.Traces {
-		copy[k] = v
+		copy1[k] = v
+	}
+
+	copy2 := make(map[image.Point][]image.Point)
+	for k, v := range input.Edges {
+		copy2[k] = make([]image.Point, 0, len(v))
+		for _, p := range v {
+			copy2[k] = append(copy2[k], p)
+		}
 	}
 	m := Mainboard{
-		Traces: copy,
+		Traces: copy1,
+		Edges:  copy2,
 		Dim:    input.Dim,
 	}
 
 	x := m.Dim.X
 	y := m.Dim.Y
 
-	up := image.Pt(0, -1)
-	down := image.Pt(0, 1)
-	left := image.Pt(-1, 0)
-	right := image.Pt(1, 0)
+	fmt.Println(m.Edges[image.Pt(5, 0)])
 
 Loop:
 	fmt.Println(m.String())
@@ -115,61 +127,88 @@ Loop:
 	for j := 0; j <= y; j++ {
 		for i := 0; i <= x; i++ {
 			t := image.Pt(i, j)
-			if v := m.Traces[t]; v == '.' {
-				v_up, ok_up := m.Traces[t.Add(up)]
-				v_down, ok_down := m.Traces[t.Add(down)]
-				v_left, ok_left := m.Traces[t.Add(left)]
-				v_right, ok_right := m.Traces[t.Add(right)]
-
-				blocked_up := !ok_up || v_up != '.'
-				blocked_down := !ok_down || v_down != '.'
-				blocked_left := !ok_left || v_left != '.'
-				blocked_right := !ok_right || v_right != '.'
-
-				switch {
-				case blocked_up && blocked_down && blocked_left && blocked_right:
-					continue // lets hope this doesn't happen
-				case blocked_up && blocked_down && blocked_left:
-
-				case blocked_up && blocked_down && blocked_right:
-
-				case blocked_up && blocked_left && blocked_right:
-
-				case blocked_down && blocked_right && blocked_left:
-
-				case blocked_up && blocked_down:
-					if v_up != '#' && v_up != 0 && v_down != '#' && v_down != 0 {
-						if (v_up == '7' || v_up == 'F' || v_up == '|') && (v_down == 'J' || v_down == 'L' || v_down == '|') {
-							m.Traces[t] = '|'
-							goto Loop
+			if m.Traces[t] != '.' {
+				continue
+			}
+			switch len(m.Edges[t]) {
+			case 4:
+				// check if posislbe to be connected to 2
+				continue
+			case 3:
+				// only possible to be connected to 2
+				// check degree of left and right
+				l := m.Traces[t.Add(LEFT)]
+				r := m.Traces[t.Add(RIGHT)]
+				u := m.Traces[t.Add(UP)]
+				d := m.Traces[t.Add(DOWN)]
+				if (l == 'L' || l == '-' || l == 'F') && (d == '|' || d == 'J' || d == 'L') {
+					m.Traces[t] = '7'
+					for k, v := range m.Edges[t.Add(RIGHT)] {
+						if v.Eq(LEFT) {
+							m.Edges[t.Add(RIGHT)] = append(m.Edges[t.Add(RIGHT)][:k], m.Edges[t.Add(RIGHT)][k+1:]...)
 						}
 					}
-				case blocked_left && blocked_right:
-					if v_left != '#' && v_left != 0 && v_right != '#' && v_right != 0 {
+					for k, v := range m.Edges[t.Add(UP)] {
+						if v.Eq(DOWN) {
+							m.Edges[t.Add(UP)] = append(m.Edges[t.Add(UP)][:k], m.Edges[t.Add(UP)][k+1:]...)
+						}
+					}
+					goto Loop
+				}
+				if (l == 'L' || l == '-' || l == 'F') && (u == '|' || u == '7' || u == 'F') {
+					m.Traces[t] = 'J'
+					for k, v := range m.Edges[t.Add(RIGHT)] {
+						if v.Eq(LEFT) {
+							m.Edges[t.Add(RIGHT)] = append(m.Edges[t.Add(RIGHT)][:k], m.Edges[t.Add(RIGHT)][k+1:]...)
+						}
+					}
+					for k, v := range m.Edges[t.Add(DOWN)] {
+						if v.Eq(UP) {
+							m.Edges[t.Add(DOWN)] = append(m.Edges[t.Add(DOWN)][:k], m.Edges[t.Add(DOWN)][k+1:]...)
+						}
+					}
+					goto Loop
+				}
+				if (l == '-' || l == 'F' || l == 'L') && (r == '-' || r == '7' || r == 'J') {
+					m.Traces[t] = '-'
+					goto Loop
+				}
+				if (u == '|' || u == 'F' || u == '7') && (d == '|' || d == 'L' || d == 'J') {
+					m.Traces[t] = '|'
+					goto Loop
+				}
+				continue
+			case 2:
+				// Perfect size
+				s := image.Pt(0, 0)
+				for _, p := range m.Edges[t] {
+					s = s.Add(p)
+				}
+				if s.X == 0 && s.Y == 0 {
+					// straight line
+					if p := m.Edges[t][0]; p.Eq(LEFT) || p.Eq(RIGHT) {
 						m.Traces[t] = '-'
-						goto Loop
+					} else {
+						m.Traces[t] = '|'
 					}
-				case blocked_up && blocked_left:
-					if (v_up == '#' || v_up == 0) && (v_left == '#' || v_left == 0) {
+				} else {
+					if s.X == 1 && s.Y == 1 { // down right
 						m.Traces[t] = 'F'
-						goto Loop
-					}
-				case blocked_up && blocked_right:
-					if (v_up == '#' || v_up == 0) && (v_right == '#' || v_right == 0) {
-						m.Traces[t] = '7'
-						goto Loop
-					}
-				case blocked_down && blocked_left:
-					if (v_down == '#' || v_down == 0) && (v_left == '#' || v_left == 0) {
+					} else if s.X == 1 && s.Y == -1 { // up right
 						m.Traces[t] = 'L'
-						goto Loop
-					}
-				case blocked_down && blocked_right:
-					if (v_down == '#' || v_down == 0) && (v_right == '#' || v_right == 0) {
+					} else if s.X == -1 && s.Y == 1 { // down left
+						m.Traces[t] = '7'
+					} else { // up left
 						m.Traces[t] = 'J'
-						goto Loop
 					}
 				}
+				goto Loop
+			case 1:
+				// Don't think this is possible
+				panic("not possible?")
+			case 0:
+				// this is #
+				continue
 			}
 		}
 	}
@@ -196,5 +235,31 @@ func Parse(input string) (Mainboard, error) {
 		rtn[image.Pt(i, j)] = p
 		i++
 	}
-	return Mainboard{rtn, image.Pt(i, j)}, nil
+
+	edges := make(map[image.Point][]image.Point)
+
+	inBounds := func(p image.Point) bool {
+		return p.X >= 0 && p.Y >= 0 && p.X <= i-1 && p.Y <= j
+	}
+
+	for k, v := range rtn {
+		edges[k] = make([]image.Point, 0, 4)
+		if v == '#' {
+			continue
+		}
+		if t := k.Add(UP); inBounds(t) && rtn[t] != '#' && rtn[t] != 'L' && rtn[t] != 'J' && rtn[t] != '-' {
+			edges[k] = append(edges[k], UP)
+		}
+		if t := k.Add(DOWN); inBounds(t) && rtn[t] != '#' && rtn[t] != 'F' && rtn[t] != '7' && rtn[t] != '-' {
+			edges[k] = append(edges[k], DOWN)
+		}
+		if t := k.Add(LEFT); inBounds(t) && rtn[t] != '#' && rtn[t] != 'J' && rtn[t] != '7' && rtn[t] != '|' {
+			edges[k] = append(edges[k], LEFT)
+		}
+		if t := k.Add(RIGHT); inBounds(t) && rtn[t] != '#' && rtn[t] != 'F' && rtn[t] != 'L' && rtn[t] != '|' {
+			edges[k] = append(edges[k], RIGHT)
+		}
+	}
+
+	return Mainboard{rtn, edges, image.Pt(i-1, j)}, nil
 }
